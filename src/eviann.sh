@@ -228,10 +228,18 @@ if [ ! -s $PROTEINFILE ] && [ ! -s $CDSFILE ];then
 fi
 
 #get absolute paths
-P=`cd "$(dirname "$GENOMEFILE")" && pwd`
-F=`basename $GENOMEFILE`
-GENOMEFILE=$P/$F
-GENOME=$F
+#we need genomefile in the current directory to be able to index it
+if [ -s $GENOMEFILE ];then
+  F=`basename $GENOMEFILE`
+  P=`cd "$(dirname "$GENOMEFILE")" && pwd`
+  GENOME=$F
+  if [ ! -e $GENOME ]; then
+    ln -s $P/$F $F
+  fi
+  GENOMEFILE=$F
+else
+  error_exit "ERROR! Genome file $GENOMEFILE is empty or does not exist!"
+fi
 if [ -s $PROTEINFILE ];then
   P=`cd "$(dirname "$PROTEINFILE")" && pwd`
   F=`basename $PROTEINFILE`
@@ -268,21 +276,32 @@ else
 fi
 log "ufasta is $UFASTA"
 log "Checking dependencies"
-for prog in $(echo "stringtie gffread gffcompare miniprot TransDecoder.Predict TransDecoder.LongOrfs");do
+for prog in $(echo "snap stringtie gffread gffcompare miniprot TransDecoder.Predict TransDecoder.LongOrfs");do
   echo -n "Checking for $prog in $MYPATH ... " && \
-  which $prog || error_exit "$prog not found in $MYPATH, please make sure installation of EviAnn ran correctly!";
+  which $prog || error_exit "$prog not found in $MYPATH, please make sure EviAnn was installed correctly!";
 done
 for prog in $(echo "minimap2 hisat2 hisat2-build samtools makeblastdb blastp");do
   echo -n "Checking for $prog on the PATH ... " && \
   which $prog || error_exit "ERROR! $prog not found the the PATH!";
 done
+
 echo "Checking if TransDecoder is properly installed and works"
 if ! $MYPATH/TransDecoder.Predict --version 1>/dev/null;then 
   error_exit "TransDecoder seems to be missing some Perl dependencies."
 fi
-if ! $MYPATH/TransDecoder.Predict --version 1>/dev/null;then
+if ! $MYPATH/TransDecoder.LongOrfs --version 1>/dev/null;then
   error_exit "TransDecoder seems to be missing some Perl dependencies."
 fi
+if [ $(makeblastdb -h 1>/dev/null 2>&1; echo $?) -gt 0 ];then 
+  error_exit "[ERROR!!! installed makeblastdb, blastp executables are not compatible, please make sure they are available on the system PATH for running EviAnn; you can try downloading a different version from https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/]" 
+fi
+if [ $(stringtie -h 1>/dev/null 2>&1; echo $?) -gt 0 ];then 
+  error_exit "[ERROR!!! installed stringtie executable is not compatible, please make sure stringtie is available on the system PATH for running EviAnn]"
+fi
+if [ $(samtools --help 1>/dev/null 2>&1; echo $?) -gt 0 ];then 
+  error_exit "[ERROR!!! installed samtools executable is not compatible, please make sure samtools are available on the system PATH for running EviAnn]${NC}"
+fi
+
 log "All dependencies checks passed"
 
 if [ $MAX_INTRON -le 1 ];then
