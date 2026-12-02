@@ -833,18 +833,21 @@ if [ -e transcripts_merge.success ] && [ -e protein2genome.align.success ] && [ 
     PROTEINFILE=$PROTEIN.all
     #here we figure out which external CDSs overlap with complete annotations and then remove them
     gffcompare -T -r <(cat $GENOME.k.gff $GENOME.best_unused_proteins.gff) -o externalk $GENOME.palign.ext.gff && \
-    #we do not want to add externals that match transcripts to the transcript file (best unused proteins)
+    #here we add externals that match transcripts or existing annotations
     gffcompare -T -r $GENOME.abundanceFiltered.spliceFiltered.gtf -o externalt $GENOME.palign.ext.gff && \
-    gffread -F --keep-exon-attrs --ids <(perl -F'\t' -ane '{if($F[8]=~/transcript_id "(\S+)";.+class_code "(u|p|o|x|s)";/){print "$1\n"}}' externalk.annotated.gtf ) $GENOME.palign.ext.gff | \
-      tee -a $GENOME.palign.fixed.gff |\
-      gffread -F --keep-exon-attrs --nids <(perl -F'\t' -ane '{if($F[8]=~/transcript_id "(\S+)";.+class_code "(c|=)";/){print "$1\n"}}' externalt.annotated.gtf ) | \
+    #here is the logic:  we need to add external transcripts that match to existing annotated or Stringtie transcripts and externals that do not match the annotated loci to the palign file; externals that do not match annotated loci also go to unused proteins file; however some externals that do not match the loci can match Stringtie transcripts so they should not go to unused proteins file
+    perl -F'\t' -ane '{if($F[8]=~/transcript_id "(\S+)";.+class_code "(c|=)";/){print "$1\n"}}' externalk.annotated.gtf > external.loci && \
+    perl -F'\t' -ane '{if($F[8]=~/transcript_id "(\S+)";.+class_code "(c|=)";/){print "$1\n"}}' externalt.annotated.gtf >> external.loci && \
+    perl -F'\t' -ane 'BEGIN{open(FILE,"external.loci");while($line=<FILE>){chomp($line);$h{$line}=1;}}{if($F[8]=~/transcript_id "(\S+)";.+class_code "(u|p|o|x|s)";/){print "$1\n" unless(defined($h{$1}));}}' externalk.annotated.gtf > external.noloci && \
+    gffread -F --keep-exon-attrs --ids <(cat external.loci external.noloci) $GENOME.palign.ext.gff >> $GENOME.palign.fixed.gff && \
+    gffread -F --keep-exon-attrs --ids external.noloci $GENOME.palign.ext.gff | \
       perl -F'\t' -ane '{$F[2]="transcript" if($F[2] eq "gene");print join("\t",@F)}' >> $GENOME.best_unused_proteins.gff && \
     #remove the unreliable "U" CDSs that match more reliable externals
     gffcompare -T -r $GENOME.palign.ext.gff $GENOME.u.cds.gff -o externalu && \
     mv $GENOME.u.cds.gff $GENOME.u.cds.gff.bak && \
     gffread -F --keep-exon-attrs --nids <(perl -F'\t' -ane '{if($F[8]=~/transcript_id "(\S+)";.+class_code "(=|k|c|j)";/){print "$1\n"}}' externalu.annotated.gtf ) $GENOME.u.cds.gff.bak > $GENOME.u.cds.gff.tmp && \
     mv $GENOME.u.cds.gff.tmp $GENOME.u.cds.gff && \
-    rm -f external?.annotated.gtf external?.{loci,stats,tracking} $GENOME.palign.ext.gff 
+    rm -f external?.annotated.gtf external?.{loci,stats,tracking} external.loci external.noloci $GENOME.palign.ext.gff 
   fi
 
 #here we combine all transcripts, adding CDSs that did not match any transcript to the transcripts file
