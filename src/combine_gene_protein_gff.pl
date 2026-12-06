@@ -998,28 +998,26 @@ for my $locus(keys %transcripts_cds_loci){
         }
 
 #check the CDS if the transcript is contained, skip if the CDS has been output
-        if($source eq "EviAnnP" || $source eq "EviAnnE"){
-          my $intron_chain;
-          if($transcript_cds_start_index<$transcript_cds_end_index){
-            my @gff_fields=split(/\t/,${$transcript_gff{$t}}[$transcript_cds_start_index]);
-            $intron_chain="$gff_fields[0] $gff_fields[6] $start_cds $gff_fields[4]";
-            for(my $j=$transcript_cds_start_index+1;$j<$transcript_cds_end_index;$j++){
-              my @gff_fields=split(/\t/,${$transcript_gff{$t}}[$j]);
-              $intron_chain.=" $gff_fields[3] $gff_fields[4]";
-            }
-            my @gff_fields=split(/\t/,${$transcript_gff{$t}}[$transcript_cds_end_index]);
-            $intron_chain.=" $gff_fields[3] $end_cds";
-          }else{#single exon
-            my @gff_fields=split(/\t/,${$transcript_gff{$t}}[$transcript_cds_start_index]);
-            $intron_chain="$gff_fields[0] $gff_fields[6] $start_cds $end_cds";
+        my $intron_chain;
+        if($transcript_cds_start_index<$transcript_cds_end_index){
+          my @gff_fields=split(/\t/,${$transcript_gff{$t}}[$transcript_cds_start_index]);
+          $intron_chain="$gff_fields[0] $gff_fields[6] $start_cds $gff_fields[4]";
+          for(my $j=$transcript_cds_start_index+1;$j<$transcript_cds_end_index;$j++){
+            my @gff_fields=split(/\t/,${$transcript_gff{$t}}[$j]);
+            $intron_chain.=" $gff_fields[3] $gff_fields[4]";
           }
-          print "DEBUG checking intron chain for transcript $t protein $protID source $source chain $intron_chain\n";
-          if(defined($used_protein_intron_chains{$intron_chain})){
-            print "DEBUG transcript $t protein $protID source $source CDS has been output, skipping\n";
-            next;
-          }else{
-            $used_protein_intron_chains{$intron_chain}=1;
-          }
+          my @gff_fields=split(/\t/,${$transcript_gff{$t}}[$transcript_cds_end_index]);
+          $intron_chain.=" $gff_fields[3] $end_cds";
+        }else{#single exon
+          my @gff_fields=split(/\t/,${$transcript_gff{$t}}[$transcript_cds_start_index]);
+          $intron_chain="$gff_fields[0] $gff_fields[6] $start_cds $end_cds";
+        }
+        print "DEBUG checking intron chain for transcript $t protein $protID source $source chain $intron_chain\n";
+        if(defined($used_protein_intron_chains{$intron_chain}) && ($source eq "EviAnnP" || $source eq "EviAnnE")){
+          print "DEBUG transcript $t protein $protID source $source CDS has been output, skipping\n";
+          next;
+        }else{
+          $used_protein_intron_chains{$intron_chain}=1;
         }
 
 #output transcript
