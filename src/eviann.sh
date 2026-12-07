@@ -867,7 +867,15 @@ if [ -e transcripts_merge.success ] && [ -e protein2genome.align.success ] && [ 
   fi
 
 #the file $GENOME.palign.all.gff contains all CDSs we need to use
-  gffcompare -T -o $GENOME.protref.all -r $GENOME.palign.all.gff $GENOME.all.combined.gtf && \
+  if [ `awk -F '\t' '{if($2 !="EviAnnE") print $0}' $GENOME.palign.all.gff | wc -l` -gt 0 ];then 
+    #here we only keep matches to external if they are k|= 
+    gffcompare -T -o $GENOME.protref.all.noext -r <(awk -F '\t' '{if($2 !="EviAnnE") print $0}' $GENOME.palign.all.gff) $GENOME.all.combined.gtf && \
+    gffcompare -T -o $GENOME.protref.all -r $GENOME.palign.all.gff $GENOME.all.combined.gtf && \
+    perl -F'\t' -ane '{$flag=0 if($F[2] eq "transcript");if($F[8] =~ /transcript_id "(\S+)";(.+)cmp_ref "(\S+_EXTERNAL)"; class_code "(k|=)";/){$transcript=$1;$flag=1;}$matches{$transcript}.=$_ if($flag);}END{open(FILE,"'$GENOME'.protref.all.noext.annotated.gtf");while($line=<FILE>){@F=split(/\t/,$line);if($F[2] eq "transcript"){$flag=1;if($F[8] =~ /^transcript_id "(\S+)"; gene_id "(\S+)"; xloc "(\S+)";/){$tid=$1;$gid=$2;$lid=$3;if($matches{$tid}){$flag=0;$m=$matches{$tid};$m=~s/gene_id "(\S+)";/gene_id "$gid";/g;$m=~s/xloc "(\S+)";/xloc "$lid";/;g;print "$m";}}}print $line if($flag);}}' $GENOME.protref.all.annotated.gtf > $GENOME.protref.all.annotated.gtf.tmp && \
+    mv $GENOME.protref.all.annotated.gtf.tmp $GENOME.protref.all.annotated.gtf
+  else
+    gffcompare -T -o $GENOME.protref.all -r $GENOME.palign.all.gff $GENOME.all.combined.gtf
+  fi
   #assign_class_code.pl <(trmap $GENOME.palign.all.gff $GENOME.all.combined.gtf -o /dev/stdout) < $GENOME.all.combined.gtf > $GENOME.protref.all.annotated.gtf.tmp && mv $GENOME.protref.all.annotated.gtf.tmp $GENOME.protref.all.annotated.gtf && \
   log "Checking for and repairing broken ORFs" && \
   cat $GENOME.palign.all.gff | \
@@ -1136,6 +1144,7 @@ if [ $DEBUG -lt 1 ];then
   rm -f $GENOME.protref.{loci,stats,tracking,annotated.gtf} $GENOME.protref $GENOME.protref.spliceFiltered.annotated.gtf $GENOME.reliable_transcripts_proteins.txt $GENOME.{transcript,protein}_splice_scores.txt $GENOME.transcripts_to_keep.txt
   rm -f $GENOME.all.{loci,stats,tracking,combined.gtf,redundant.gtf} $GENOME.all 
   rm -f $GENOME.protref.all.{loci,stats,tracking,annotated.class.gff,annotated.gtf} $GENOME.protref.all
+  rm -f $GENOME.protref.all.noext.{loci,stats,tracking,annotated.class.gff,annotated.gtf} $GENOME.protref.all.noext
   rm -f $GENOME.protref.spliceFiltered.{loci,tracking,stats} $GENOME.protref.spliceFiltered
   rm -f $GENOME.transcript_splice_scores.{err,txt}
   rm -rf $GENOME.palign.all.gff $GENOME.good_cds.fa $GENOME.broken_cds.fa $GENOME.broken_ref.{txt,faa} $GENOME.broken_cds.{blastp,fa.transdecoder.bed} $GENOME.fixed_cds.txt
