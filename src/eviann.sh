@@ -871,7 +871,38 @@ if [ -e transcripts_merge.success ] && [ -e protein2genome.align.success ] && [ 
     #here we only keep matches to external if they are k|= 
     gffcompare -T -o $GENOME.protref.all.noext -r <(awk -F '\t' '{if($2 !="EviAnnE") print $0}' $GENOME.palign.all.gff) $GENOME.all.combined.gtf && \
     gffcompare -T -o $GENOME.protref.all -r $GENOME.palign.all.gff $GENOME.all.combined.gtf && \
-    perl -F'\t' -ane '{$flag=0 if($F[2] eq "transcript");if($F[8] =~ /transcript_id "(\S+)";(.+)cmp_ref "(\S+_EXTERNAL)"; class_code "(k|=)";/){$transcript=$1;$flag=1;}$matches{$transcript}.=$_ if($flag);}END{open(FILE,"'$GENOME'.protref.all.noext.annotated.gtf");while($line=<FILE>){@F=split(/\t/,$line);if($F[2] eq "transcript"){$flag=1;if($F[8] =~ /^transcript_id "(\S+)"; gene_id "(\S+)"; xloc "(\S+)";/){$tid=$1;$gid=$2;$lid=$3;if($matches{$tid}){$flag=0;$m=$matches{$tid};$m=~s/gene_id "(\S+)";/gene_id "$gid";/g;$m=~s/xloc "(\S+)";/xloc "$lid";/;g;print "$m";}}}print $line if($flag);}}' $GENOME.protref.all.annotated.gtf > $GENOME.protref.all.annotated.gtf.tmp && \
+    perl -F'\t' -ane '{
+      $flag=0 if($F[2] eq "transcript");
+      if($F[8] =~ /^transcript_id "(\S+)";(.+)cmp_ref "(\S+)"; class_code "(\S)";/){
+        $tid=$1;
+        $ref=$3;
+        $class=$4;
+        $flag=1 if(($tid =~/_EXTERNAL$/ && $class eq "=") || ($ref=~/_EXTERNAL$/ && $class =~ /=|k/));
+      }
+      $matches{$tid}.=$_ if($flag);
+    }END{
+      open(FILE,"'$GENOME'.protref.all.noext.annotated.gtf");
+      while($line=<FILE>){
+        @F=split(/\t/,$line);
+        if($F[2] eq "transcript"){
+          $flag=1;
+          if($F[8] =~ /^transcript_id "(\S+)"; gene_id "(\S+)";(.+)xloc "(\S+)";/){
+            $tid=$1;
+            $gid=$2;
+            $lid=$4;
+            $flag=0 if($tid =~/_EXTERNAL$/);
+            if($matches{$tid}){
+              $flag=0;
+              $m=$matches{$tid};
+              $m=~s/gene_id "(\S+)";/gene_id "$gid";/g;
+              $m=~s/xloc "(\S+)";/xloc "$lid";/;g;
+              print "$m";
+            }
+          }
+        }
+        print $line if($flag);
+      }
+    }' $GENOME.protref.all.annotated.gtf > $GENOME.protref.all.annotated.gtf.tmp && \
     mv $GENOME.protref.all.annotated.gtf.tmp $GENOME.protref.all.annotated.gtf
   else
     gffcompare -T -o $GENOME.protref.all -r $GENOME.palign.all.gff $GENOME.all.combined.gtf
