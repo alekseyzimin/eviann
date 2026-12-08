@@ -881,11 +881,19 @@ if [ -e transcripts_merge.success ] && [ -e protein2genome.align.success ] && [ 
       }
       $matches{$tid}.=$_ if($flag);
     }END{
+      #proteins that were the best match of a transcript that now uses an external CDS
+      open(FILE,"'$GENOME'.protref.all.noext.annotated.gtf");
+      while($line=<FILE>){
+        $replaced{$2}=1 if($line =~ /\ttranscript\t.+transcript_id "(\S+)";.+cmp_ref "(\S+)";/ && $matches{$1} && not($1 =~ /_EXTERNAL$/));
+      }
+      close(FILE);
       open(FILE,"'$GENOME'.protref.all.noext.annotated.gtf");
       while($line=<FILE>){
         @F=split(/\t/,$line);
         if($F[2] eq "transcript"){
           $flag=1;
+          #extra protein copies of replaced proteins are not needed
+          $flag=0 if($F[1] eq "EviAnnP" && $F[8] =~ /cmp_ref "(\S+)";/ && $replaced{$1});
           if($F[8] =~ /^transcript_id "(\S+)"; gene_id "(\S+)";(.+)xloc "(\S+)";/){
             $tid=$1;
             $gid=$2;
