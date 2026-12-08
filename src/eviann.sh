@@ -867,16 +867,16 @@ if [ -e transcripts_merge.success ] && [ -e protein2genome.align.success ] && [ 
   fi
 
 #the file $GENOME.palign.all.gff contains all CDSs we need to use
-  if [ `awk -F '\t' '{if($2 !="EviAnnE") print $0}' $GENOME.palign.all.gff | wc -l` -gt 0 ];then 
+  if [ `awk -F '\t' '$2=="EviAnnE"' $GENOME.palign.all.gff | wc -l` -gt 0 ];then 
     #here we only keep matches to external if they are k|= 
-    gffcompare -T -o $GENOME.protref.all.noext -r <(awk -F '\t' '{if($2 !="EviAnnE") print $0}' $GENOME.palign.all.gff) $GENOME.all.combined.gtf && \
+    gffcompare -T -o $GENOME.protref.all.noext -r <(awk -F '\t' '$2!="EviAnnE"' $GENOME.palign.all.gff) $GENOME.all.combined.gtf && \
     gffcompare -T -o $GENOME.protref.all -r $GENOME.palign.all.gff $GENOME.all.combined.gtf && \
     perl -F'\t' -ane '{
       $flag=0 if($F[2] eq "transcript");
-      if($F[8] =~ /^transcript_id "(\S+)";(.+)cmp_ref "(\S+)"; class_code "(\S)";/){
+      if($F[8] =~ /^transcript_id "(\S+)";.+cmp_ref "(\S+)"; class_code "(\S)";/){
         $tid=$1;
-        $ref=$3;
-        $class=$4;
+        $ref=$2;
+        $class=$3;
         $flag=1 if(($tid =~/_EXTERNAL$/ && $class eq "=") || ($ref=~/_EXTERNAL$/ && $class =~ /=|k/));
       }
       $matches{$tid}.=$_ if($flag);
@@ -886,19 +886,17 @@ if [ -e transcripts_merge.success ] && [ -e protein2genome.align.success ] && [ 
       while($line=<FILE>){
         $replaced{$2}=1 if($line =~ /\ttranscript\t.+transcript_id "(\S+)";.+cmp_ref "(\S+)";/ && $matches{$1} && not($1 =~ /_EXTERNAL$/));
       }
-      close(FILE);
       open(FILE,"'$GENOME'.protref.all.noext.annotated.gtf");
       while($line=<FILE>){
         @F=split(/\t/,$line);
         if($F[2] eq "transcript"){
           $flag=1;
-          #extra protein copies of replaced proteins are not needed
-          $flag=0 if($F[1] eq "EviAnnP" && $F[8] =~ /cmp_ref "(\S+)";/ && $replaced{$1});
-          if($F[8] =~ /^transcript_id "(\S+)"; gene_id "(\S+)";(.+)xloc "(\S+)";/){
+          if($F[8] =~ /^transcript_id "(\S+)"; gene_id "(\S+)";.+xloc "(\S+)";.+cmp_ref "(\S+)";/){
             $tid=$1;
             $gid=$2;
-            $lid=$4;
-            $flag=0 if($tid =~/_EXTERNAL$/);
+            $lid=$3;
+            #extra protein copies of replaced proteins are not needed
+            $flag=0 if($tid =~/_EXTERNAL$/ || ($F[1] eq "EviAnnP" && $replaced{$4}));
             if($matches{$tid}){
               $flag=0;
               $m=$matches{$tid};
