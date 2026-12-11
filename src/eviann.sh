@@ -891,7 +891,7 @@ if [ -e transcripts_merge.success ] && [ -e protein2genome.align.success ] && [ 
         @F=split(/\t/,$line);
         if($F[2] eq "transcript"){
           $flag=1;
-          if($F[8] =~ /^transcript_id "(\S+)"; gene_id "(\S+)";.+xloc "(\S+)";.+cmp_ref "(\S+)";/){
+          if($F[8] =~ /^transcript_id "(\S+)"; gene_id "(\S+)";.+xloc "(\S+)";(?:.+cmp_ref "(\S+)";)?/){
             $tid=$1;
             $gid=$2;
             $lid=$3;
