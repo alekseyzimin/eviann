@@ -240,6 +240,7 @@ while(my $line=<FILE>){
     $tstart=$gff_fields[3];
     $tend=$gff_fields[4];
     $tori=$gff_fields[6];
+    $source=$gff_fields[1];
     my $class_code="";
     my $protID="";
     my $container="";
@@ -250,7 +251,7 @@ while(my $line=<FILE>){
       $locID=substr($attr,5) if($attr =~ /^xloc=/);
       $container=substr($attr,13) if($attr =~/^contained_in=/);
     }
-    if($gff_fields[1] eq "EviAnnP"){
+    if($gff_fields[1] eq "EviAnnP" && $ID =~ /_EXTERNAL$/){
       $protID=$ID;
       $class="=";
     }
@@ -1008,7 +1009,7 @@ for my $locus(keys %transcripts_cds_loci){
         $transcript_index++;
         print "DEBUG output transcript $t class $transcript_class{$t} protein $transcript_cds{$t}\n";
         my $evidence_type="complete";
-        $evidence_type="protein_only" if($source eq "EviAnnP");
+        $evidence_type="protein_only" if($source eq "EviAnnP" && $transcriptID eq $protID);
         $evidence_type="transcript_only" if($protID =~ /^XLOC_/);
         $evidenceProtID=(split(/:/,$protID))[0];
         $evidenceProtID.=":".$protein_func{$evidenceProtID} if(defined($protein_func{$evidenceProtID}));
