@@ -12,7 +12,6 @@ my $final_pass=0;
 my $output_partial=0;
 my $lncRNA_TPM=1;
 my $proteins="";
-my $loci_file="";
 my $mito_file;
 GetOptions ("prefix=s"   => \$output_prefix,      # string
     "annotated=s" => \$annotated_gff,
@@ -20,7 +19,6 @@ GetOptions ("prefix=s"   => \$output_prefix,      # string
     "transdecoder=s" => \$transdecoder_start_stop, 
     "proteins=s" => \$proteins,
     "pwms=s" => \$pwms,
-    "loci=s" => \$loci_file,
     "names=s" => \$names, 
     "mito=s" => \$mito_file,
     "ext=i" => \$ext_length,
@@ -127,19 +125,6 @@ if(not($protID eq "")){
   $protein_end{$protID}=$pend;
 }
 @exons=();
-
-#read in the loci assignment
-unless($loci_file eq ""){
-  open(FILE,$loci_file);
-  while($line=<FILE>){
-    chomp($line);
-    my ($locus,$transcripts)=split(/\s+/,$line);
-    @t=split(/,/,$transcripts);
-    foreach $tr(@t){
-      $reassign_locus{$tr}=$locus;
-    }
-  }
-}
 
 #if available we load the original transcript names
 my %original_transcript_name=();
@@ -265,11 +250,10 @@ while(my $line=<FILE>){
       $locID=substr($attr,5) if($attr =~ /^xloc=/);
       $container=substr($attr,13) if($attr =~/^contained_in=/);
     }
-    if($gff_fields[1] eq "EviAnnP" && $ID =~ /_EXTERNAL$/){
+    if($gff_fields[1] eq "EviAnnP"){
       $protID=$ID;
       $class="=";
     }
-    $locID=$reassign_locus{$ID} if(defined($reassign_locus{$ID}));
     print "DEBUG loaded transcript $ID protein $protID class $class_code locus $locID\n";
     if($class_code =~ /i|y|u|o|x/){#no match to protein or an inconsistent match; we record these and output them without CDS features only if they are the only ones at a locus
       $transcript_u{$ID}=$line;
