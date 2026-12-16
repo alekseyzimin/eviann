@@ -308,6 +308,10 @@ if [ $MAX_INTRON -le 1 ];then
   log "Auto-determining the maximum intron size based on the genome size" && \
   MAX_INTRON=`cat $GENOMEFILE <(echo "") |$UFASTA n50 -S | perl -ane '$p=int('$PLOIDY'); $p=2 if($p<=0);$m=int(sqrt($F[1]/1000/$p*2)*1000); $m=100000 if($m<100000); print $m;'` && \
   log "Maximum intron size set to $MAX_INTRON"
+  if [ $MAX_INTRON -gt 500000 ];then
+    AB_INITIO=0
+    log "Genome too big -- disabling ab initio gene finding"
+  fi
 fi
 
 if [ ! -e transcripts_assemble.success ];then
